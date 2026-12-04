@@ -1,7 +1,8 @@
 /.gradle/
 /.idea/
-/build/
-/out/
-/src/test/
-/servers.txt
+/*/build/
+/*/out/
+/*/src/test/
+/gradle.properties
 /log.log
+/servers.txt
