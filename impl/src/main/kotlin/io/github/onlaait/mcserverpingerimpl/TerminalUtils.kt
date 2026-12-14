@@ -3,7 +3,7 @@ package io.github.onlaait.mcserverpingerimpl
 import com.github.ajalt.mordant.rendering.AnsiLevel
 import com.github.ajalt.mordant.terminal.Terminal
 
-object TerminalUtil {
+object TerminalUtils {
 
     private val clearFun =
         if (System.getProperty("os.name").contains("Windows")) {

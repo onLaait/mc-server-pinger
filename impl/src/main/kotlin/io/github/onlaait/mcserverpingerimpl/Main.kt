@@ -31,11 +31,11 @@ private fun terminal() {
                         }
                     }
                 }
-            TerminalUtil.clear()
-            TerminalUtil.print(str)
+            TerminalUtils.clear()
+            TerminalUtils.print(str)
             priorResults = results
         }
-        TerminalUtil.hideCursor()
+        TerminalUtils.hideCursor()
         Thread.sleep(CONSOLE_COOLDOWN)
     }
 }
