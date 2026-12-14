@@ -1,6 +1,5 @@
 package io.github.onlaait.mcserverpingerimpl
 
-import io.github.onlaait.mcserverpinger.Log.logger
 import io.github.onlaait.mcserverpinger.ServerPinger
 import io.github.onlaait.mcserverpingerimpl.pingresult.PingFailResult
 import io.github.onlaait.mcserverpingerimpl.pingresult.PingResult
@@ -9,11 +8,15 @@ import io.github.onlaait.mcserverpingerimpl.pingresult.PingSuccessResult.Players
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import java.io.IOException
 import java.net.UnknownHostException
+import java.util.concurrent.Executors
+import kotlin.math.max
 
-class Server(val address: String) {
+class Server(val address: String) : AutoCloseable {
 
     private companion object {
-        const val PING_COOLDOWN: Long = 8765
+        const val PING_COOLDOWN: Long = 5000
+        const val OFFLINE_PING_COOLDOWN: Long = 60000
+        const val OFFLINE_TIME: Long = 5 * 60000
 
         val VALID_ONLINE_RANGE = 1..5000
         const val MODERATE_ONLINE = 50
@@ -21,47 +24,59 @@ class Server(val address: String) {
         val WHITESPACES_RGX = Regex("""\s+""")
     }
 
+    private var thread: Thread? = null
+    private val executor = Executors.newThreadPerTaskExecutor(
+        Thread.ofVirtual().name("Server($address)-ping").factory()
+    )
     private val pinger = ServerPinger(address)
     private val playersCache = mutableMapOf<String, Double>()
-
-    var terminated = false
     var result: PingResult? = null
         private set
+    private var lastOnlineTime: Long = 0
 
     init {
-        Thread.ofVirtual().name("Server($address)").start {
+        thread = Thread.ofVirtual().name("Server($address)").start {
+            lastOnlineTime = System.currentTimeMillis() - max(0, OFFLINE_TIME - 30000)
             try {
-                while (!terminated) {
-                    Thread.ofVirtual().name("Server($address)-ping").start {
-                        result = ping()
+                while (true) {
+                    executor.execute {
+                        try {
+                            ping()
+                        } catch (_: InterruptedException) {
+                        } catch (e: Exception) {
+                            logger.error("Exception in ping", e)
+                            result = PingFailResult(address = address, error = e::class)
+                            close()
+                        }
                     }
-                    Thread.sleep(PING_COOLDOWN)
+                    Thread.sleep(if (System.currentTimeMillis() - lastOnlineTime > OFFLINE_TIME) OFFLINE_PING_COOLDOWN else PING_COOLDOWN)
                 }
-            } catch (e: Exception) {
-                logger.error(e.stackTraceToString())
-                result = PingFailResult(address = address, error = e::class)
+            } catch (_: InterruptedException) {
             }
         }
     }
 
-    private fun ping(): PingResult? {
-        val response =
+    private fun ping() {
+        val res =
             try {
                 pinger.ping()
             } catch (e: IOException) {
-                return if (e is UnknownHostException) {
-                    PingFailResult(address = address, error = e::class)
-                } else {
-                    null
-                }
+                result =
+                    if (e is UnknownHostException) {
+                        PingFailResult(address = address, error = e::class)
+                    } else {
+                        null
+                    }
+                return
             }
+        lastOnlineTime = System.currentTimeMillis()
 
-        val players = response.players
+        val players = res.players
         val online = players.online
         val max = players.max
         val sample = players.sample
-        val version = response.version.name
-        val motd = response.description.let {
+        val version = res.version.name
+        val motd = res.description.let {
             if (it != null) {
                 PlainTextComponentSerializer.plainText().serialize(it).replace(WHITESPACES_RGX, " ")
             } else {
@@ -107,7 +122,7 @@ class Server(val address: String) {
                 list
             }
 
-        return PingSuccessResult(
+        result = PingSuccessResult(
             address = address,
             players = Players(
                 max = max,
@@ -117,5 +132,10 @@ class Server(val address: String) {
             version = version,
             motd = motd
         )
+    }
+
+    override fun close() {
+        thread?.interrupt()
+        executor.shutdownNow()
     }
 }

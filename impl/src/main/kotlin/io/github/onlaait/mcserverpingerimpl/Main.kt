@@ -1,7 +1,5 @@
 package io.github.onlaait.mcserverpingerimpl
 
-import com.github.ajalt.mordant.rendering.AnsiLevel
-import com.github.ajalt.mordant.terminal.Terminal
 import io.github.onlaait.mcserverpingerimpl.pingresult.PingResult
 import java.nio.file.attribute.FileTime
 import kotlin.io.path.*
@@ -18,9 +16,8 @@ fun main() {
 }
 
 private fun terminal() {
-    val terminal = Terminal(AnsiLevel.TRUECOLOR)
-    TerminalUtil.clearTerminal()
-    terminal.cursor.hide()
+    TerminalUtil.clear()
+    TerminalUtil.hideCursor()
     var priorResults: List<PingResult>? = null
     while (true) {
         val results = servers.mapNotNull { it.result }
@@ -36,11 +33,11 @@ private fun terminal() {
                         }
                     }
                 }
-            TerminalUtil.clearTerminal()
-            terminal.print(str)
-            terminal.cursor.hide()
+            TerminalUtil.clear()
+            TerminalUtil.print(str)
             priorResults = results
         }
+        TerminalUtil.hideCursor()
         Thread.sleep(CONSOLE_COOLDOWN)
     }
 }
@@ -52,15 +49,15 @@ private fun server() {
     while (true) {
         val lastModifiedTime = path.getLastModifiedTime()
         if (priorModifiedTime != lastModifiedTime) {
-            val serverMap = servers.associateByTo(mutableMapOf()) { it.address }
+            val addr2Server = servers.associateByTo(mutableMapOf()) { it.address }
             servers.clear()
             for (line in path.readLines()) {
                 if (line.isBlank()) continue
                 val address = line.trim().lowercase()
-                servers += serverMap.getOrPut(address) { Server(address) }
+                servers += addr2Server.getOrPut(address) { Server(address) }
             }
-            for ((_, server) in serverMap) {
-                if (!servers.contains(server)) server.terminated = true
+            for ((_, server) in addr2Server) {
+                if (!servers.contains(server)) server.close()
             }
             priorModifiedTime = lastModifiedTime
         }

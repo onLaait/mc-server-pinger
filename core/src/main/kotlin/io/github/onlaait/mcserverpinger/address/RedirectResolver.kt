@@ -1,6 +1,6 @@
 package io.github.onlaait.mcserverpinger.address
 
-import io.github.onlaait.mcserverpinger.Log.logger
+import io.github.onlaait.mcserverpinger.logger
 import org.slf4j.Logger
 import java.util.*
 import javax.naming.directory.InitialDirContext
