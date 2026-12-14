@@ -11,13 +11,11 @@ private val servers = mutableListOf<Server>()
 fun main() {
     Thread.setDefaultUncaughtExceptionHandler(DefaultExceptionHandler)
 
-    Thread.ofVirtual().name("Printer").start { terminal() }
+    Thread.ofVirtual().name("Printer").start(::terminal)
     server()
 }
 
 private fun terminal() {
-    TerminalUtil.clear()
-    TerminalUtil.hideCursor()
     var priorResults: List<PingResult>? = null
     while (true) {
         val results = servers.mapNotNull { it.result }
