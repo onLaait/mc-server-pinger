@@ -1,7 +1,6 @@
 package io.github.onlaait.mcserverpinger.address
 
 import io.github.onlaait.mcserverpinger.logger
-import org.slf4j.Logger
 import java.util.*
 import javax.naming.directory.InitialDirContext
 
@@ -10,8 +9,6 @@ fun interface RedirectResolver {
     fun lookupRedirect(var1: ServerAddress): ServerAddress?
 
     companion object {
-
-        val LOGGER: Logger = logger
 
         val INVALID: RedirectResolver = RedirectResolver { null }
 
@@ -25,7 +22,7 @@ fun interface RedirectResolver {
                 hashtable["com.sun.jndi.dns.timeout.retries"] = "1"
                 dirContext = InitialDirContext(hashtable)
             } catch (throwable: Throwable) {
-                LOGGER.error("Failed to initialize SRV redirect resolved, some servers might not work", throwable)
+                logger.error("Failed to initialize SRV redirect resolved, some servers might not work", throwable)
                 return INVALID
             }
             return RedirectResolver { address ->
